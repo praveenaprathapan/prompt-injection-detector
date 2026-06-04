@@ -44,6 +44,8 @@ Set local configuration:
 $env:SHIELDAI_SECRET_KEY = "replace-with-a-random-secret"
 $env:SHIELDAI_ADMIN_USERNAME = "admin"
 $env:SHIELDAI_ADMIN_PASSWORD = "choose-a-strong-password"
+$env:SHIELDAI_USER_USERNAME = "user"
+$env:SHIELDAI_USER_PASSWORD = "choose-a-user-password"
 ```
 
 Run the app:
@@ -52,13 +54,16 @@ Run the app:
 python app.py
 ```
 
-Open `http://127.0.0.1:5001/login`.
+Open `http://127.0.0.1:5001/user-login` for the chatbot.
+Open `http://127.0.0.1:5001/login` for the admin dashboard.
 
 ## Optional Environment Variables
 
 - `SHIELDAI_SECRET_KEY` - Flask session signing secret
 - `SHIELDAI_ADMIN_USERNAME` - admin username, defaults to `admin`
-- `SHIELDAI_ADMIN_PASSWORD` - admin password, required for login
+- `SHIELDAI_ADMIN_PASSWORD` - admin password, defaults to `admin123`
+- `SHIELDAI_USER_USERNAME` - chatbot username, defaults to `user`
+- `SHIELDAI_USER_PASSWORD` - chatbot user password, defaults to `mypassword123`
 - `SHIELDAI_DATABASE_URI` - SQLAlchemy database URI, defaults to `sqlite:///detections.db`
 - `PORT` - app port, defaults to `5001`
 - `FLASK_DEBUG` - set to `1` only during local debugging

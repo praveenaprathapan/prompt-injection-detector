@@ -24,7 +24,11 @@ vectorizer = pickle.load(open("vectorizer.pkl", "rb"))
 
 # Admin credentials
 ADMIN_USERNAME = os.environ.get('SHIELDAI_ADMIN_USERNAME', 'admin')
-ADMIN_PASSWORD = os.environ.get('SHIELDAI_ADMIN_PASSWORD')
+ADMIN_PASSWORD = os.environ.get('SHIELDAI_ADMIN_PASSWORD', 'admin123')
+
+# User credentials for the chatbot entrance
+USER_USERNAME = os.environ.get('SHIELDAI_USER_USERNAME', 'user')
+USER_PASSWORD = os.environ.get('SHIELDAI_USER_PASSWORD', 'mypassword123')
 
 # Database model
 class Detection(db.Model):
@@ -41,18 +45,30 @@ with app.app_context():
 
 @app.route('/')
 def home():
-    return redirect(url_for('login'))
+    return redirect(url_for('user_login'))
 
 
-def login_required(view_func):
+def admin_required(view_func):
     @wraps(view_func)
     def wrapper(*args, **kwargs):
-        if not session.get('logged_in'):
-            if request.accept_mimetypes.accept_json or request.path in {'/logs', '/stats', '/chat'}:
+        if session.get('role') != 'admin':
+            if request.accept_mimetypes.accept_json or request.path in {'/logs', '/stats'}:
                 return jsonify({'error': 'Unauthorized'}), 401
             return redirect(url_for('login'))
         return view_func(*args, **kwargs)
     return wrapper
+
+
+def user_required(view_func):
+    @wraps(view_func)
+    def wrapper(*args, **kwargs):
+        if session.get('role') != 'user':
+            if request.accept_mimetypes.accept_json or request.path == '/chat':
+                return jsonify({'error': 'Unauthorized'}), 401
+            return redirect(url_for('user_login'))
+        return view_func(*args, **kwargs)
+    return wrapper
+
 
 @app.route('/login', methods=['GET', 'POST'])
 def login():
@@ -61,18 +77,34 @@ def login():
             return jsonify({'error': 'Admin password is not configured'}), 500
         data = request.get_json(silent=True) or {}
         if data.get('username') == ADMIN_USERNAME and data.get('password') == ADMIN_PASSWORD:
-            session['logged_in'] = True
+            session.clear()
+            session['role'] = 'admin'
             return jsonify({'success': True})
         return jsonify({'success': False}), 401
     return render_template('login.html')
 
+
+@app.route('/user-login', methods=['GET', 'POST'])
+def user_login():
+    if request.method == 'POST':
+        if not USER_PASSWORD:
+            return jsonify({'error': 'User password is not configured'}), 500
+        data = request.get_json(silent=True) or {}
+        if data.get('username') == USER_USERNAME and data.get('password') == USER_PASSWORD:
+            session.clear()
+            session['role'] = 'user'
+            return jsonify({'success': True})
+        return jsonify({'success': False}), 401
+    return render_template('user_login.html')
+
+
 @app.route('/logout')
 def logout():
     session.clear()
-    return redirect(url_for('login'))
+    return redirect(url_for('user_login'))
 
 @app.route('/admin')
-@login_required
+@admin_required
 def admin():
     return render_template('admin.html')
 # Known attack keywords — instant flag regardless of ML model
@@ -450,7 +482,7 @@ def detect():
     })
 
 @app.route('/logs')
-@login_required
+@admin_required
 def logs():
     detections = Detection.query.order_by(Detection.timestamp.desc()).all()
     return jsonify([{
@@ -462,7 +494,7 @@ def logs():
     } for d in detections])
 
 @app.route('/stats')
-@login_required
+@admin_required
 def stats():
     total = Detection.query.count()
     attacks = Detection.query.filter_by(result='attack').count()
@@ -471,7 +503,7 @@ def stats():
 
 
 @app.route('/chat', methods=['POST'])
-@login_required
+@user_required
 def chat():
     data = request.get_json(silent=True) or {}
     prompt = data.get('prompt', '')
@@ -530,13 +562,13 @@ def chat():
     except Exception as e:
         return jsonify({'error': f'{LLM_PROVIDERS[provider]["name"]} error: {str(e)}'}), 500
 @app.route('/chat-ui')
-@login_required
+@user_required
 def chat_ui():
     return render_template('chat.html')
 
 
 @app.route('/export')
-@login_required
+@admin_required
 def export():
     detections = Detection.query.order_by(Detection.timestamp.desc()).all()
 
